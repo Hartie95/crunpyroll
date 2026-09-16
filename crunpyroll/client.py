@@ -79,7 +79,7 @@ class Client(Object, Methods):
         response: httpx.Response,
         *,
         method: str = "GET",
-    ) -> Optional[Union[Dict, str]]:
+    ) -> Optional[Union[Dict, str, bytes]]:
         status_code = response.status_code
         text_content = response.text
         message = f"[{status_code}] {text_content}"
@@ -87,6 +87,8 @@ class Client(Object, Methods):
             content = response.json()
         except json.JSONDecodeError:
             content = response.text
+        except UnicodeDecodeError:
+            content = response.content
         if status_code == 200:
             return content
         if status_code == 204 and method in {"PUT", "DELETE"}:
