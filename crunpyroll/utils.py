@@ -2,8 +2,8 @@ from typing import Optional, List, Dict
 from datetime import datetime
 from uuid import uuid4
 
-PUBLIC_TOKEN = "ZXZ4YzVybGN1bnd4cm91YWpmeHI6NkJGWGM1SUk3UWx2Z3NFbzdiVjBuWUNfN1VRLXVlSVM="
-USER_AGENT = 'Crunchyroll/ANDROIDTV/3.70.0_22358 (Android 16; en-US; sdk_gphone64_x86_64)'
+PUBLIC_TOKEN = "dng1bThwOWZzYm16em15bnZnemo6Q2NjNXp6UkNxTDgtNWpVTDdJZFJRODU2Z0l6WlVZVk0="
+USER_AGENT = 'Crunchyroll/ANDROIDTV/3.71.0_22359 (Android 16; en-US; sdk_gphone64_x86_64)'
 
 APP_VERSION = "3.59.0"
 
