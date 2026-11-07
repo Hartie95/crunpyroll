@@ -6,10 +6,11 @@ from .utils import (
     DEVICE_TYPE
 )
 
-from .session import Session
-from .errors import CrunpyrollException
+from .session import Session, DeviceCodeCallback, TokensChangedCallback
+from .errors import CrunpyrollException, RefreshTokenExpired
 from .enums import APIHost
 from .types.obj import Object
+from .types.session_tokens import SessionTokens
 
 from typing import (
     Union, Optional,
@@ -23,10 +24,19 @@ class Client(Object, Methods):
     """Initialize Crunchyroll Client
     
     Parameters:
-        email (``str``):
+        email (``str``, *optional*):
             Email or username of the account.
-        password (``str``):
+            Not needed when logging in with a device code or restoring ``tokens``.
+        password (``str``, *optional*):
             Password of the account.
+            Not needed when logging in with a device code or restoring ``tokens``.
+        tokens (:obj:`~crunpyroll.types.SessionTokens`, *optional*):
+            Tokens of a previous session. :meth:`start` restores this session
+            instead of logging in again. Use :attr:`tokens` to get them.
+        on_tokens_changed (``Callable``, *optional*):
+            Sync or async callable, called with the new
+            :obj:`~crunpyroll.types.SessionTokens` after every login and token refresh.
+            Use it to keep a stored session up to date.
         preferred_audio_language (``str``, *optional*):
             The audio language to use in Crunchyroll.
             Default to 'ja-JP'
@@ -47,8 +57,10 @@ class Client(Object, Methods):
     def __init__(
         self,
         *,
-        email: str,
-        password: str,
+        email: Optional[str] = None,
+        password: Optional[str] = None,
+        tokens: Optional[SessionTokens] = None,
+        on_tokens_changed: Optional[TokensChangedCallback] = None,
         preferred_audio_language: str = "ja-JP",
         locale: str = "en-US",
         device_id: str = DEVICE_ID,
@@ -65,14 +77,57 @@ class Client(Object, Methods):
         self.device_name: str = device_name
         self.device_type: str = device_type
         self.public_token = public_token
+        self._initial_tokens: Optional[SessionTokens] = tokens
 
         self.http = httpx.AsyncClient(proxy=proxies, timeout=15)
-        self.session = Session(self)
+        self.session = Session(self, on_tokens_changed=on_tokens_changed)
 
-    async def start(self):
+    @property
+    def tokens(self) -> Optional[SessionTokens]:
+        """Current session tokens, or None if not authorized yet.
+        Store them and pass them as ``tokens`` to a new client to restore the session."""
+        return self.session.export_tokens()
+
+    async def start(
+        self,
+        device_code_callback: Optional[DeviceCodeCallback] = None
+    ):
+        """Start the client and authorize the session.
+
+        Uses the first one available: the stored ``tokens``, email and password,
+        or the device code login. If the stored tokens can no longer be refreshed
+        it falls back to the other methods, or raises
+        :class:`~crunpyroll.errors.RefreshTokenExpired` if there are none.
+
+        Parameters:
+            device_code_callback (``Callable``, *optional*):
+                Sync or async callable ``(code, state)`` with a
+                :obj:`~crunpyroll.types.DeviceCode` and a
+                :obj:`~crunpyroll.enums.DeviceAuthState`. Providing it enables
+                the device code login, where the user enters the code
+                on the activation page.
+        """
         if self.session.is_authorized:
             raise CrunpyrollException("Client is already authorized and started.")
-        return await self.session.authorize()
+        can_login = bool(self.email and self.password) or device_code_callback is not None
+        if self._initial_tokens is not None:
+            tokens, self._initial_tokens = self._initial_tokens, None
+            self.session.load_tokens(tokens)
+            try:
+                await self.session.retrieve()
+                return True
+            except RefreshTokenExpired:
+                self.session.clear()
+                if not can_login:
+                    raise
+        if self.email and self.password:
+            return await self.session.authorize()
+        if device_code_callback is not None:
+            await self.session.login_with_device_code(device_code_callback)
+            return True
+        raise CrunpyrollException(
+            "No way to log in: pass tokens, email and password, or a device_code_callback."
+        )
 
     @staticmethod
     def parse_response(
@@ -104,9 +159,11 @@ class Client(Object, Methods):
         params: Dict = None,
         headers: Dict = None,
         payload: Dict = None,
+        json_payload: Dict = None,
         include_session: bool = True,
         allow_refresh_on_401: bool = True,
-    ) -> Optional[Dict]:
+        raw: bool = False,
+    ) -> Optional[Union[Dict, httpx.Response]]:
         if not url:
             url = "https://" + host.value + "/" + endpoint
         api_headers = get_api_headers(headers)
@@ -117,7 +174,8 @@ class Client(Object, Methods):
             url=url,
             params=params,
             headers=api_headers,
-            data=payload
+            data=payload,
+            json=json_payload
         )
 
         should_try_refresh = (
@@ -140,8 +198,11 @@ class Client(Object, Methods):
                 url=url,
                 params=params,
                 headers=refreshed_headers,
-                data=payload
+                data=payload,
+                json=json_payload
             )
+        if raw:
+            return response
         return Client.parse_response(response, method=method)
     
     async def manifest_request(

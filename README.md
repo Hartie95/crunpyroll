@@ -56,6 +56,41 @@ asyncio.run(main())
 
 ---
 
+#### Device code login & storing the session 🔐
+Instead of email and password you can log in with an activation code. The callback gets the code and a state, so you can show it in a UI or print it in a CI log.
+```py3
+import asyncio
+import os
+import crunpyroll
+from crunpyroll.enums import DeviceAuthState
+from crunpyroll.types import SessionTokens
+
+TOKEN_FILE = "tokens.json"
+
+def on_code(code, state):  # sync or async
+    if state is DeviceAuthState.CODE_READY:
+        print(f"Open {code.verification_uri} and enter {code.user_code}")
+    elif state is DeviceAuthState.SUCCESS:
+        print("Logged in")
+
+client = crunpyroll.Client(
+    # restore the previous session, if there is one
+    tokens=SessionTokens.load(TOKEN_FILE) if os.path.exists(TOKEN_FILE) else None,
+    # called after the login and after every token refresh
+    on_tokens_changed=lambda tokens: tokens.save(TOKEN_FILE),
+)
+
+async def main():
+    # uses the stored tokens, falls back to the device code login
+    await client.start(device_code_callback=on_code)
+    print(await client.get_profile())
+
+asyncio.run(main())
+```
+`client.tokens` returns the current `SessionTokens` (`to_dict()`/`from_dict()` for your own storage). Tokens work like a password, keep them private.
+
+---
+
 #### Downloading content 🔑
 Crunchyroll has recently implemented the Widevine and PlayReady **Digital Rights Management (DRM)** systems, which has led to challenges for certain users attempting to download content from the platform.
 
