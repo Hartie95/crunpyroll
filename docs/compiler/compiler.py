@@ -102,7 +102,9 @@ if "__main__" == __name__:
             "ContentProtection",
             "DRM",
             "Image",
-            "Images"
+            "Images",
+            "DeviceCode",
+            "SessionTokens"
         ]
     )
 
@@ -115,6 +117,7 @@ if "__main__" == __name__:
         keys=[
             "ContentType",
             "ImageType",
-            "APIHost"
+            "APIHost",
+            "DeviceAuthState"
         ]
     )
