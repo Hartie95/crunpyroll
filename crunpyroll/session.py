@@ -187,7 +187,7 @@ class Session:
 
     async def login_with_device_code(
         self,
-        callback: Optional[DeviceCodeCallback] = None,
+        callback: DeviceCodeCallback,
         *,
         min_interval: float = 5,
         max_interval: float = 30,
