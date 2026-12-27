@@ -24,12 +24,6 @@ class Client(Object, Methods):
     """Initialize Crunchyroll Client
     
     Parameters:
-        email (``str``, *optional*):
-            Email or username of the account.
-            Not needed when logging in with a device code or restoring ``tokens``.
-        password (``str``, *optional*):
-            Password of the account.
-            Not needed when logging in with a device code or restoring ``tokens``.
         tokens (:obj:`~crunpyroll.types.SessionTokens`, *optional*):
             Tokens of a previous session. :meth:`start` restores this session
             instead of logging in again. Use :attr:`tokens` to get them.
@@ -57,10 +51,8 @@ class Client(Object, Methods):
     def __init__(
         self,
         *,
-        email: Optional[str] = None,
-        password: Optional[str] = None,
         tokens: Optional[SessionTokens] = None,
-        on_tokens_changed: Optional[TokensChangedCallback] = None,
+        on_tokens_changed: TokensChangedCallback,
         preferred_audio_language: str = "ja-JP",
         locale: str = "en-US",
         device_id: str = DEVICE_ID,
@@ -69,8 +61,6 @@ class Client(Object, Methods):
         proxies: Union[Dict, str] = None,
         public_token: str = None
     ) -> None:
-        self.email: str = email
-        self.password: str = password
         self.preferred_audio_language: str = preferred_audio_language
         self.locale: str = locale
         self.device_id: str = device_id
@@ -94,9 +84,8 @@ class Client(Object, Methods):
     ):
         """Start the client and authorize the session.
 
-        Uses the first one available: the stored ``tokens``, email and password,
-        or the device code login. If the stored tokens can no longer be refreshed
-        it falls back to the other methods, or raises
+        Uses the first one available: the stored ``tokens`` or the device code login.
+        If the stored tokens can no longer be refreshed it falls back to the other method, or raises
         :class:`~crunpyroll.errors.RefreshTokenExpired` if there are none.
 
         Parameters:
@@ -109,7 +98,7 @@ class Client(Object, Methods):
         """
         if self.session.is_authorized:
             raise CrunpyrollException("Client is already authorized and started.")
-        can_login = bool(self.email and self.password) or device_code_callback is not None
+        can_login = device_code_callback is not None
         if self._initial_tokens is not None:
             tokens, self._initial_tokens = self._initial_tokens, None
             self.session.load_tokens(tokens)
@@ -120,13 +109,11 @@ class Client(Object, Methods):
                 self.session.clear()
                 if not can_login:
                     raise
-        if self.email and self.password:
-            return await self.session.authorize()
         if device_code_callback is not None:
             await self.session.login_with_device_code(device_code_callback)
             return True
         raise CrunpyrollException(
-            "No way to log in: pass tokens, email and password, or a device_code_callback."
+            "No way to log in: pass tokens, or a device_code_callback."
         )
 
     @staticmethod
