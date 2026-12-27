@@ -28,7 +28,7 @@ class SessionTokens(Object):
             It has to stay the same when refreshing.
 
         auth_type (``str``, *optional*):
-            How the session was created, ``password`` or ``device_code``.
+            How the session was created, currently always ``device_code``.
     """
     VERSION = 1
 

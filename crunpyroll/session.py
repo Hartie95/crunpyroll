@@ -8,7 +8,6 @@ import httpx
 from .enums import APIHost, DeviceAuthState
 from .errors import (
     ClientNotAuthorized,
-    CrunpyrollException,
     DeviceAuthDenied,
     DeviceAuthError,
     DeviceCodeExpired,
@@ -22,7 +21,6 @@ from .utils import (
 
 import crunpyroll
 
-AUTH_PASSWORD = "password"
 AUTH_DEVICE_CODE = "device_code"
 
 DeviceCodeCallback = Callable[[DeviceCode, DeviceAuthState], Union[None, Awaitable[None]]]
@@ -91,7 +89,7 @@ class Session:
         self.refresh_token = tokens.refresh_token
         # unknown expiration: treat as expired, so it is refreshed right away
         self.expiration = tokens.expires_at or get_date()
-        self.auth_type = tokens.auth_type or AUTH_PASSWORD
+        self.auth_type = tokens.auth_type or AUTH_DEVICE_CODE
         if tokens.device_id:
             self._client.device_id = tokens.device_id
 
@@ -111,35 +109,8 @@ class Session:
         self.auth_type = auth_type
         await _call(self._on_tokens_changed, self.export_tokens())
 
-    # --- password login / refresh --------------------------------------
-    
-    async def authorize(self) -> Optional[bool]:
-        if not (self._client.email and self._client.password):
-            raise CrunpyrollException("Email and password are required for password login.")
-        # the public token depends on the auth type
-        self.auth_type = AUTH_PASSWORD
-        response = await self._client.api_request(
-            method="POST",
-            endpoint="auth/v1/token",
-            headers={
-                "Authorization": f"Basic {await self.get_public_token()}"
-            },
-            payload={
-                "username": self._client.email,
-                "password": self._client.password,
-                "grant_type": "password",
-                "scope": "offline_access",
-                "device_id": self._client.device_id,
-                "device_name": self._client.device_name,
-                "device_type": self._client.device_type
-            },
-            include_session=False,
-            allow_refresh_on_401=False,
+    # --- refresh -------------------------------------------------------
 
-        )
-        await self._apply_token_response(response, AUTH_PASSWORD)
-        return True
-    
     async def refresh(self) -> Optional[bool]:
         response = await self._client.api_request(
             method="POST",
@@ -162,7 +133,7 @@ class Session:
         if response.status_code in (400, 401):
             raise RefreshTokenExpired(f"[{response.status_code}] {response.text}")
         content = self._client.parse_response(response, method="POST")
-        await self._apply_token_response(content, self.auth_type or AUTH_PASSWORD)
+        await self._apply_token_response(content, self.auth_type or AUTH_DEVICE_CODE)
         return True
 
     # --- device code login ---------------------------------------------

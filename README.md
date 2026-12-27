@@ -34,15 +34,19 @@ The documentation page undergoes automatic updates with each push. To access the
 ```py3
 import crunpyroll
 import asyncio
+from crunpyroll.enums import DeviceAuthState
+
+def on_code(code, state):
+    if state is DeviceAuthState.CODE_READY:
+        print(f"Open {code.verification_uri} and enter {code.user_code}")
 
 client = crunpyroll.Client(
-    email="email",
-    password="password",
+    on_tokens_changed=lambda tokens: tokens.save("tokens.json"),
     locale="it-IT"
 )
 async def main():
-    # Start client and login
-    await client.start()
+    # Start client and login with a device code
+    await client.start(device_code_callback=on_code)
     # Search for Attack on Titan
     query = await client.search("Attack On Titan")
     series_id = query.items[0].id
@@ -57,7 +61,7 @@ asyncio.run(main())
 ---
 
 #### Device code login & storing the session 🔐
-Instead of email and password you can log in with an activation code. The callback gets the code and a state, so you can show it in a UI or print it in a CI log.
+Log in with an activation code. The callback gets the code and a state, so you can show it in a UI or print it in a CI log.
 ```py3
 import asyncio
 import os
