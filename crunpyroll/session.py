@@ -17,7 +17,7 @@ from .errors import (
 from .types.device_code import DeviceCode
 from .types.session_tokens import SessionTokens
 from .utils import (
-    PUBLIC_TOKEN, DEVICE_AUTH_TOKEN, USER_AGENT, get_date
+    PUBLIC_TOKEN, USER_AGENT, get_date
 )
 
 import crunpyroll
@@ -69,10 +69,6 @@ class Session:
             await self.refresh()
 
     async def get_public_token(self) -> Optional[str]:
-        # Refresh tokens are bound to the client that issued them,
-        # so the refresh has to use the same credentials as the login.
-        if self.auth_type == AUTH_DEVICE_CODE:
-            return DEVICE_AUTH_TOKEN
         return self._client.public_token or PUBLIC_TOKEN
 
     # --- token storage -------------------------------------------------
@@ -176,7 +172,7 @@ class Session:
             method="POST",
             endpoint="auth/v1/device/code",
             host=APIHost.WEB,
-            headers={"Authorization": f"Basic {DEVICE_AUTH_TOKEN}"},
+            headers={"Authorization": f"Basic {await self.get_public_token()}"},
             payload={},
             include_session=False,
             allow_refresh_on_401=False,
@@ -216,6 +212,7 @@ class Session:
 
         loop = asyncio.get_running_loop()
         deadline = loop.time() + code.expires_in
+        basic_auth = f"Basic {await self.get_public_token()}"
         # never poll faster than min_interval, whatever the server suggests
         interval = max(code.interval, min_interval)
         network_errors = 0
@@ -228,7 +225,7 @@ class Session:
                     endpoint="auth/v1/device/token",
                     host=APIHost.WEB,
                     headers={
-                        "Authorization": f"Basic {DEVICE_AUTH_TOKEN}",
+                        "Authorization": basic_auth,
                         "Accept": "application/json",
                         "Content-Type": "application/json",
                     },

@@ -3,10 +3,6 @@ from datetime import datetime
 from uuid import uuid4
 
 PUBLIC_TOKEN = "c3pybGY4eHJsd2dlMjJteW0xemc6RzBJRHB6aFN3SUNiVFlEaVMyZEdNd2ljVHc4ZVVNSTA="
-# Basic auth credentials used by the device code login (AndroidTV client).
-# Refresh tokens are bound to the client that issued them, so sessions created
-# with the device code login are always refreshed with this value.
-DEVICE_AUTH_TOKEN = "ZXI5bmdnMmtvNW9oaXJsYTUxaTI6VmwxVDBQbjhRWko2d3o0NnhYRGxIekRGUDV0Wlgxb3E="
 USER_AGENT = 'Crunchyroll/ANDROIDTV/3.81.0_22375 (Android 16; en-US; sdk_gphone64_x86_64)'
 
 APP_VERSION = "3.59.0"
